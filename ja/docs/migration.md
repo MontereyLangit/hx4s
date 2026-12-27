@@ -88,3 +88,14 @@ Node で Scala.js のテストを動かしているなら、`scalajs:client.js` 
 - 既存のテスト（SSR の HTML、hydration、API の応答）が通ること
 - client のバンドルに server だけのコードが入っていないこと。依存の向きの検査は sbt のグラフだけなので、バンドルの文字列でも確かめる
 - 生成ファイルをコミットし、CI で再生成して差分が無いことを確かめる（`examples/minimal` の CI が同じ方式）
+
+## Hono 4 から 5 への移行
+
+この版の hx4s は Hono 5 のみを対象とします。v4 を継続する場合は以前の hx4s とロックファイルを維持し、v4 のセキュリティ更新を適用してください。[Hono の移行ガイド](https://hono.dev/docs/guides/migrating-to-v5)も参照してください。
+
+1. Node.js 22.12 以上を使い、Scala.js のリンクと Node テストを含めて ESM に統一します。[スターターの依存関係と overrides](getting-started.md) を反映してロックファイルを更新し、`npm ls hono` で Hono 5.0.0 に揃っていることを確認します。
+2. HonoX 0.1.64 が使う Vite 開発サーバー 0.25.3 は Hono 4 専用の Node アダプター 1.x を要求します。開発サーバー配下のみ 2.2.0 を指定してください。HonoX が 2.x 対応の開発サーバーを利用し、API サンプルの開発テストが通れば指定を外せます（[#22](https://github.com/MontereyLangit/hx4s/issues/22)）。
+3. hx4s の Scala API に変更はありません。名前付きクエリの戻り値は引き続き `js.UndefOr` です。`req.json()` の値は使用前に検証し、ミドルウェアとハンドラーで Hono のボディキャッシュを共有します。`c.json(undefined)` は TypeError になります。Error 以外の例外は元の値を cause に持つ Error として `onError` に届きます。
+4. アプリ独自のミドルウェアとランタイム依存の import を確認してください。strict モードの `/items/:id?` は `/items` と `/items/42` に一致し、末尾のスラッシュは許容しません。サンプルは Vite の Workers ビルドアダプターを使います。hx4s 本体は `app.mount()` やランタイム固有の Hono モジュールを使いません。
+
+**署名付き Cookie（3ch・PHOEBE を含む）**。移行前に利用の有無を確認してください。同じ秘密鍵でも v4 の署名は v5 で無効です。元のパスとドメインで無効な Cookie を失効させ、再認証または独立したサーバー側セッションの検証後に、適切な Secure、HttpOnly、SameSite 属性で再発行してください。未検証の値は信用せず、再ログインの繰り返しを防ぐため全インスタンスの切り替えを調整してください。

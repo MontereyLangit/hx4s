@@ -2,6 +2,7 @@
   "name": "hx4s-example-api-only",
   "private": true,
   "type": "module",
+  "engines": { "node": ">=22.12" },
   "scripts": {
     "generate": "sbt --batch server/hx4sGenerate",
     "build": "npm run generate && vite build",
@@ -9,17 +10,18 @@
     "test": "sbt --batch test && node --test tests/*.test.js"
   },
   "dependencies": {
-    "hono": "4.13.18",
-    "honox": "0.1.62"
+    "hono": "5.0.0",
+    "honox": "0.1.64"
   },
   "devDependencies": {
-    "@hono/vite-build": "1.11.1",
+    "@hono/vite-build": "1.13.0",
     "@scala-js/vite-plugin-scalajs": "1.1.0",
     "@types/node": "^22",
     "typescript": "^5",
     "vite": "8.3.3"
   },
   "overrides": {
+    "@hono/vite-dev-server": { "@hono/node-server": "2.2.0" },
     "@scala-js/vite-plugin-scalajs": {
       "vite": "$vite"
     }

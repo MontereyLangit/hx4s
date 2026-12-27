@@ -87,7 +87,7 @@ The combination verified by the examples and CI. Nothing else has been verified.
 | sbt | 1.13.0 (sbt-hx4s is an sbt 1.x plugin on Scala 2.12) |
 | scalajs-react | 4.0.0 |
 | scalajs-dom | 2.8.1 |
-| HonoX / Hono | 0.1.62 / 4.13.18 |
+| HonoX / Hono | 0.1.64 / 5.0.0 |
 | Vite / `@scala-js/vite-plugin-scalajs` | 8.3.3 / 1.1.0 |
 | React | 19.2.8 |
 | JDK | 17 or later (CI uses 21) |

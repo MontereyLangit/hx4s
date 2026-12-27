@@ -16,7 +16,7 @@
 - organization `io.github.montereylangit` は仮の値で、公開時に変わる可能性がある（[hx4s/roadmap.md](hx4s/roadmap.md) U-2）。Scala のパッケージ名（`hx4s.*`）は変わらない。
 - `hx4sVersion` は sbt-hx4s が提供する値で、プラグインと同じ版になる。`hx4s-react` の版に使うと、プラグインとライブラリの版がそろう。
 - npm のパッケージ名（`hx4s-vite` かスコープ付きか）は未決（U-1）。
-- `hx4s-vite` の peerDependencies は `honox` 0.1.62、`@scala-js/vite-plugin-scalajs` 1.1.0、`vite` ^8.3.3。Node.js は 22.12 以上。
+- `hx4s-vite` の peerDependencies は `hono` ^5.0.0、`honox` 0.1.64、`@scala-js/vite-plugin-scalajs` 1.1.0、`vite` ^8.3.3。Node.js は 22.12 以上。
 
 ## ローカル公開
 

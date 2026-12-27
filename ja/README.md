@@ -87,7 +87,7 @@ examples と CI で検証している組み合わせ。これ以外は検証し�
 | sbt | 1.13.0（sbt-hx4s は sbt 1.x、Scala 2.12 のプラグイン） |
 | scalajs-react | 4.0.0 |
 | scalajs-dom | 2.8.1 |
-| HonoX / Hono | 0.1.62 / 4.13.18 |
+| HonoX / Hono | 0.1.64 / 5.0.0 |
 | Vite / `@scala-js/vite-plugin-scalajs` | 8.3.3 / 1.1.0 |
 | React | 19.2.8 |
 | JDK | 17 以上（CI は 21） |

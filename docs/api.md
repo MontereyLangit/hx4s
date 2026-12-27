@@ -42,8 +42,7 @@ The response has `content-type: application/json`.
 | Form body | `c.req.formData()` | `js.Promise[FormData]` (scalajs-dom) |
 | Text body | `c.req.text()` | `js.Promise[String]` |
 
-Hono caches the body in the form first read (one of `text()`, `json()`, `formData()`), so it can be read any number of times in the same request, and in other forms too.
-`text()` and `json()` are built from the same body string. If `formData()` is read first, a later `text()` returns a string re-encoded as multipart, which differs from the original body.
+Hono 5 caches the request body so middleware and handlers can share `text()`, `json()` and `formData()`. After parsing a URL-encoded form, `text()` returns the original URL-encoded text.
 If you read the body of `c.req.raw` directly, it can no longer be read through `c.req` (and conversely, `raw` can't be read after reading through `c.req`).
 
 Convert a Promise to a Future with `toFuture`, and back with `toJSPromise`.

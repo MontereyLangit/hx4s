@@ -27,7 +27,7 @@ jobs:
       - uses: sbt/setup-sbt@v1
       - uses: actions/setup-node@v4
         with:
-          node-version: "22"
+          node-version: ">=22.12.0 <23"
           cache: npm
           cache-dependency-path: |
             package-lock.json
@@ -35,7 +35,7 @@ jobs:
             examples/api-only/package-lock.json
 
       - name: Install workspace dependencies
-        run: npm ci
+        run: npm ci --strict-peer-deps
       - name: Type-check hx4s-vite
         run: npm run typecheck
       - name: sbt test

@@ -16,7 +16,7 @@ For publishing plans, see the open questions in [release.md](release.md) and [hx
 - The organization `io.github.montereylangit` is provisional and may change when published ([hx4s/roadmap.md](hx4s/roadmap.md) U-2). The Scala package name (`hx4s.*`) will not change.
 - `hx4sVersion` is provided by sbt-hx4s and equals the plugin's version. Using it for `hx4s-react` keeps the plugin and library versions aligned.
 - The npm package name (`hx4s-vite` or a scoped name) is undecided (U-1).
-- The peerDependencies of `hx4s-vite` are `honox` 0.1.62, `@scala-js/vite-plugin-scalajs` 1.1.0 and `vite` ^8.3.3. Node.js 22.12 or later is required.
+- The peerDependencies of `hx4s-vite` are `hono` ^5.0.0, `honox` 0.1.64, `@scala-js/vite-plugin-scalajs` 1.1.0 and `vite` ^8.3.3. Node.js 22.12 or later is required.
 
 ## Local publishing
 
