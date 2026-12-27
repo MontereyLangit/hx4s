@@ -66,9 +66,15 @@ export default function hx4s(options: Hx4sOptions): PluginOption[] {
     }
     return [scalaProject(cwd, client.projectID ?? "client"), clientBuild(client)];
   }
+  // HonoX restarts on every file addition or removal, including sbt's temporary build files.
+  const ignoreSbtOutput: Plugin = {
+    name: "hx4s:ignore-sbt-output",
+    apply: "serve",
+    config: () => ({ server: { watch: { ignored: ["**/target/**"] } } }),
+  };
   if (client === undefined) {
     // No islands, so no React settings are added (honox's defaults stay, so it builds without React too)
-    return [honox(options.honox), scalaProject(cwd, serverProjectID)];
+    return [honox(options.honox), ignoreSbtOutput, scalaProject(cwd, serverProjectID)];
   }
 
   const clientModule = `${client.module ?? "client"}.js`;
@@ -100,6 +106,7 @@ export default function hx4s(options: Hx4sOptions): PluginOption[] {
   };
   return [
     honox(honoxOptions),
+    ignoreSbtOutput,
     serverPlugin,
     scalaProject(cwd, client.projectID ?? "client", clientUriPrefix),
     clientAlias,

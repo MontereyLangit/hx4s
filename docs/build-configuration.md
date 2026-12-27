@@ -107,7 +107,7 @@ vite build                 # dist/server/index.js (Worker)
 | Limitation | Content |
 | --- | --- |
 | Number of sbt starts | `npm run build` starts sbt four times (once for generation, once for the client build, and twice in the server build to link the server and the client; sequentially). Each took 15–30 seconds (Phase 3 verification, Windows 11; [hx4s/reviews/phase3-review.md](hx4s/reviews/phase3-review.md)). How to reduce this has not been investigated |
-| Development server | Doesn't run on the Vite dev server (HMR). `npm run dev` builds and then starts `wrangler dev` |
+| Development server | The API example tests Vite development requests. hx4s excludes sbt `target` directories from file watching to prevent HonoX restart loops. Restart Vite after changing Scala sources. The minimal example uses `wrangler dev` after building. |
 | Last line of sbt output | `@scala-js/vite-plugin-scalajs` uses the last line of `sbt print`'s standard output as the output directory. It breaks if sbt prints a warning or anything else last |
 | JDK 25 warning | On JDK 25, sbt prints a `sun.misc.Unsafe` warning at startup (impact on behavior not examined) |
 | Verified settings | Only the default appDir, moduleID and prefixes. Other combinations are not verified |
