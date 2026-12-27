@@ -107,7 +107,7 @@ vite build                 # dist/server/index.js（Worker）
 | 制約 | 内容 |
 | --- | --- |
 | sbt の起動回数 | `npm run build` は sbt を 4 回起動する（生成 1 回、client ビルド 1 回、server ビルドで server と client のリンクに 2 回。直列）。1 回あたり 15〜30 秒かかった（Phase 3 の検証、Windows 11。[hx4s/reviews/phase3-review.md](hx4s/reviews/phase3-review.md)）。減らす方法は未調査 |
-| 開発サーバー | Vite の dev server（HMR）では動かさない。`npm run dev` はビルドして `wrangler dev` を起動する構成 |
+| 開発サーバー | API サンプルで Vite 開発サーバーへのリクエストをテストしています。HonoX の再起動ループを防ぐため sbt の `target` は監視対象外です。Scala の変更後は Vite を再起動してください。minimal はビルド後に `wrangler dev` を起動します。 |
 | sbt の最終行 | `@scala-js/vite-plugin-scalajs` は `sbt print` の標準出力の最終行を出力ディレクトリとして使う。sbt が最後に警告などを出すと壊れる |
 | JDK 25 の警告 | JDK 25 では sbt の起動時に `sun.misc.Unsafe` の警告が出る（動作への影響は見ていない） |
 | 検証した設定 | 既定の appDir・moduleID・接頭辞だけ。変えた組み合わせは未検証 |

@@ -113,6 +113,7 @@ ES modules (`ModuleKind.ESModule`) are required.
   "name": "my-app",
   "private": true,
   "type": "module",
+  "engines": { "node": ">=22.12" },
   "scripts": {
     "generate": "sbt --batch server/hx4sGenerate",
     "build:client": "vite build --mode client",
@@ -123,13 +124,13 @@ ES modules (`ModuleKind.ESModule`) are required.
   },
   "dependencies": {
     "@hono/react-renderer": "1.0.1",
-    "hono": "4.13.18",
-    "honox": "0.1.62",
+    "hono": "5.0.0",
+    "honox": "0.1.64",
     "react": "19.2.8",
     "react-dom": "19.2.8"
   },
   "devDependencies": {
-    "@hono/vite-build": "1.11.1",
+    "@hono/vite-build": "1.13.0",
     "@scala-js/vite-plugin-scalajs": "1.1.0",
     "@types/node": "^22",
     "@types/react": "^19.3.0",
@@ -139,6 +140,7 @@ ES modules (`ModuleKind.ESModule`) are required.
     "wrangler": "4.162.0"
   },
   "overrides": {
+    "@hono/vite-dev-server": { "@hono/node-server": "2.2.0" },
     "@scala-js/vite-plugin-scalajs": {
       "vite": "$vite"
     }

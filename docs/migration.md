@@ -88,3 +88,14 @@ register it alongside `hx4s-vite/node-loader` ([ssr-hydration.md](ssr-hydration.
 - Existing tests (SSR HTML, hydration, API responses) pass
 - The client bundle contains no server-only code. The dependency direction check covers only the sbt graph, so also check the bundle's strings
 - Commit the generated files, and check in CI that regenerating produces no diff (the CI of `examples/minimal` does the same)
+
+## Upgrading from Hono 4 to 5
+
+This hx4s version targets Hono 5 only. Applications staying on v4 should keep their previous hx4s version and lockfile and apply v4 security updates. See the [Hono migration guide](https://hono.dev/docs/guides/migrating-to-v5).
+
+1. Use Node.js 22.12+ and ESM throughout, including Scala.js linking and Node tests. Copy the [starter dependencies and overrides](getting-started.md) and regenerate the lockfile. Check `npm ls hono` for a single Hono 5.0.0.
+2. Keep the scoped npm override for HonoX 0.1.64. Its Vite dev server 0.25.3 requests Node adapter 1.x, whose peer range only accepts Hono 4. We use 2.2.0 for that server. Remove the override once HonoX resolves a dev server supporting adapter 2.x and the API example's dev test passes. Track this in [#22](https://github.com/MontereyLangit/hx4s/issues/22).
+3. No hx4s Scala signatures change. Named query lookups still return `js.UndefOr`. Validate the shape of `req.json()` before use and read through Hono's cache throughout middleware and handlers. Returning `c.json(undefined)` throws a TypeError. Non-Error throws reach `onError` wrapped in an Error with the original cause.
+4. Review application-specific middleware and runtime imports. HonoX handles file routes. A strict route like `/items/:id?` matches `/items` and `/items/42` but rejects trailing slashes. The examples use the Vite Workers build adapter. hx4s itself uses neither `app.mount()` nor a runtime-specific Hono import.
+
+**Signed sessions (including 3ch and PHOEBE)**. Check whether the application uses Hono signed cookies before rollout. Hono 5 rejects v4 signatures even with the same secret. Expire invalid cookies at the original path and domain, require re-authentication or independently verify a server-side session, then issue a fresh signed cookie with the appropriate Secure, HttpOnly and SameSite settings. Never trust an unverified payload. Coordinate the cutover across instances to avoid repeated sign-ins.

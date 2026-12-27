@@ -33,7 +33,7 @@ trait HonoRequest extends js.Object {
   def header(name: String): js.UndefOr[String] = js.native
   /** Reads the request body as text through Hono's body cache. */
   def text(): js.Promise[String] = js.native
-  /** Parses the body as JSON. The promise rejects if parsing fails. */
+  /** Parses unvalidated JSON. Check its shape before use. The promise rejects if parsing fails. */
   def json(): js.Promise[js.Any] = js.native
   /** Parses the body as form data. The promise rejects when the body cannot be parsed as form data. */
   def formData(): js.Promise[FormData] = js.native
@@ -87,7 +87,7 @@ trait Context[Env, R <: js.Object] extends js.Object {
   def body(data: BodyInit | Null, status: js.UndefOr[Int] = js.native, headers: js.UndefOr[js.Dictionary[String]] = js.native): Response = js.native
   /** Builds a plain-text response. Even an empty string is a body and is invalid for a bodyless status. */
   def text(body: String, status: js.UndefOr[Int] = js.native): Response = js.native
-  /** Serializes `body` as JSON and builds a response using the optional status override. */
+  /** Serializes `body` as JSON. Hono 5 throws TypeError for a non-serializable root such as undefined. */
   def json(body: js.Any, status: js.UndefOr[Int] = js.native): Response = js.native
   /** Builds an HTML response from `body` using the optional status override. */
   def html(body: String, status: js.UndefOr[Int] = js.native): Response = js.native

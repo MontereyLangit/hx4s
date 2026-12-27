@@ -30,14 +30,15 @@
     "node": ">=22.12"
   },
   "peerDependencies": {
+    "hono": "^5.0.0",
     "@scala-js/vite-plugin-scalajs": "1.1.0",
-    "honox": "0.1.62",
+    "honox": "0.1.64",
     "vite": "^8.3.3"
   },
   "devDependencies": {
     "@scala-js/vite-plugin-scalajs": "1.1.0",
     "@types/node": "^22",
-    "honox": "0.1.62",
+    "honox": "0.1.64",
     "typescript": "^5",
     "vite": "8.3.3"
   }

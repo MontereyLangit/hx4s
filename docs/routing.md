@@ -117,7 +117,7 @@ The return type is `org.scalajs.dom.Response` or `js.Promise[Response]`. `Reques
 
 `param`, `query` and `header` return `js.UndefOr[String]`. The extension methods require `import hx4s.hono.Context.*`.
 
-- **Re-reading the body**: Hono caches the body in the form first read by `text()` / `json()` / `formData()`, and it can be read again in a different form (`text()` after `formData()` returns a string re-encoded as multipart).
+- **Re-reading the body** — Hono 5 shares a body cache across readers. Reading `formData()` before `text()` preserves URL-encoded form text.
   If you read the body of `c.req.raw` directly, it can no longer be read through `c.req`, and `raw` can't be read after reading through `c.req` ([api.md](api.md))
 - **`executionCtx`**: Hono throws if the runtime didn't provide it. To run in calls that don't provide one, such as tests on Node, use `executionCtxOption`
 - **Responses without a body** (`204`, `304`): return them with `c.body(null, 204)`. `c.text("", 204)` has a body even with an empty string and fails due to Response's rules

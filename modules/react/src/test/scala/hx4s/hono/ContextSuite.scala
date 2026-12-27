@@ -48,6 +48,13 @@ class ContextSuite extends FunSuite {
     }
   }
 
+  test("fetch passes runtime bindings through to Context.env") {
+    val bindings = js.Dynamic.literal(STAGE = "local")
+    val app = new Hono().get("/", handler(c => c.text(if (c.env eq bindings) "same" else "different")))
+    val result = app.fetch(new Request("http://localhost/"), bindings, js.undefined)
+    js.Promise.resolve[Response](result).toFuture.flatMap(_.text().toFuture).map(body => assertEquals(body, "same"))
+  }
+
   test("executionCtx returns what the runtime provided, and executionCtxOption is None when it provided none") {
     val app = new Hono().get("/", handler { c =>
       c.executionCtxOption match {
@@ -151,8 +158,10 @@ class ContextSuite extends FunSuite {
   test("HonoRequest reads method, path, url, queries, and the body as text / json / formData") {
     val app = new Hono()
       .get("/info", handler { c =>
+        val first = c.req.query("tag").getOrElse("missing")
+        val missing = c.req.query("missing").isEmpty
         val tags = c.req.queries("tag").fold("none")(_.mkString(","))
-        c.text(s"${c.req.method} ${c.req.path} ${c.req.url} $tags ${c.req.queries("none").isDefined}")
+        c.text(s"${c.req.method} ${c.req.path} ${c.req.url} $first $missing $tags ${c.req.queries("none").isDefined}")
       })
       .post("/text", handler(c => c.req.text().toFuture.map(body => c.text(body.reverse)).toJSPromise))
       .post("/json", handler(c => c.req.json().toFuture.map(body => c.json(js.Array(body))).toJSPromise))
@@ -168,14 +177,14 @@ class ContextSuite extends FunSuite {
       json <- call(app, "/json", post("application/json", """{"n":1}""")).flatMap(_.text().toFuture)
       form <- call(app, "/form", post("application/x-www-form-urlencoded", "name=Zo%C3%AB")).flatMap(_.text().toFuture)
     } yield {
-      assertEquals(info, "GET /info http://localhost/info?tag=a&tag=b a,b false")
+      assertEquals(info, "GET /info http://localhost/info?tag=a&tag=b a true a,b false")
       assertEquals(text, "cba")
       assertEquals(json, """[{"n":1}]""")
       assertEquals(form, "Zoë")
     }
   }
 
-  test("Hono caches the body in the form first read so it can be reread in another form; after reading raw directly HonoRequest cannot read it") {
+  test("Hono 5 preserves URL-encoded text across cached body reads; after reading raw directly HonoRequest cannot read it") {
     def outcome(c: Ctx, read: Future[String]): js.Promise[Response] =
       read.map(body => c.text(s"read $body")).recover { case error => c.text(s"failed ${error.getClass.getSimpleName}") }.toJSPromise
     val app = new Hono()
@@ -211,8 +220,7 @@ class ContextSuite extends FunSuite {
       assertEquals(textJson, """{"n":1} {"n":1}""")
       assertEquals(jsonText, """{"n":1} {"n":1} {"n":1}""")
       assertEquals(textForm, "name=Zo%C3%AB Zoë")
-      assertNotEquals(formText, "name=Zo%C3%AB")
-      assert(formText.contains("Content-Disposition: form-data; name=\"name\""), formText)
+      assertEquals(formText, "name=Zo%C3%AB")
       assertEquals(rawThenReq, "failed JavaScriptException")
       assertEquals(reqThenRaw, "failed JavaScriptException")
     }
