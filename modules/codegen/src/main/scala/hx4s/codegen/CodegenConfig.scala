@@ -20,6 +20,7 @@ import java.nio.file.Path
  * @param islandExportType Fully qualified name used to recognize typed client exports.
  * @param annotationPackage Package used to recognize qualified route and island annotations.
  * @param virtualModulePrefix Prefix prepended to Scala.js module filenames in imports.
+ * @param directIslands Whether the Scala SSR API refers to islands from Scala instead of importing their JavaScript modules.
  * @param banner Single-line `//` comments at the top of generated files. The first line must start with `generatedMarker`.
  * @param generatedMarker Prefix identifying generated files for replacement and cleanup.
  */
@@ -39,6 +40,7 @@ final case class CodegenConfig(
   islandExportType: String,
   annotationPackage: String,
   virtualModulePrefix: String,
+  directIslands: Boolean,
   banner: List[String],
   generatedMarker: String
 ) {
@@ -74,6 +76,7 @@ object CodegenConfig {
     islandExportType = "hx4s.react.IslandExport",
     annotationPackage = "hx4s.annotation",
     virtualModulePrefix = "scalajs:",
+    directIslands = false,
     banner = DefaultBanner,
     generatedMarker = DefaultGeneratedMarker
   )

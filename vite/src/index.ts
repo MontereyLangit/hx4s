@@ -11,6 +11,11 @@ export interface Hx4sClientOptions {
   projectID?: string;
   /** Client moduleID given priority over the server link output during SSR. Defaults to "client" */
   module?: string;
+  /**
+   * Link output from which SSR reads the islands. "server" needs hx4sLinkClientInServer := true in sbt; it puts one copy of the Scala runtime
+   * in the server bundle and does not link the client in the server build. "client" links the client separately. Defaults to "client"
+   */
+  ssrLink?: "client" | "server";
   /** Entry of the client build. Defaults to "./app/client.ts" */
   entry?: string | string[];
   /** Prefix of the virtual module that reads the client link output during SSR. Defaults to "scalajs-client" */
@@ -77,31 +82,43 @@ export default function hx4s(options: Hx4sOptions): PluginOption[] {
     return [honox(options.honox), ignoreSbtOutput, scalaProject(cwd, serverProjectID)];
   }
 
-  const clientModule = `${client.module ?? "client"}.js`;
-  const clientUriPrefix = client.uriPrefix ?? "scalajs-client";
-  const honoxOptions: HonoxOptions = {
-    ...options.honox,
-    islandComponents: { reactApiImportSource: "react", ...options.honox?.islandComponents },
-  };
-  const clientAlias: Plugin = {
-    name: "hx4s:client-alias",
-    config: () => ({ resolve: { alias: { [`scalajs:${clientModule}`]: `${clientUriPrefix}:${clientModule}` } } }),
-  };
   const serverPlugin = scalaProject(cwd, serverProjectID);
   const resolveServer = serverPlugin.resolveId;
   // The upstream resolver constructs a path without checking whether the server emitted that file.
   if (typeof resolveServer !== "function") {
     throw new Error("Expected a resolveId function from @scala-js/vite-plugin-scalajs");
   }
+  const honoxOptions: HonoxOptions = {
+    ...options.honox,
+    islandComponents: { reactApiImportSource: "react", ...options.honox?.islandComponents },
+  };
+
+  if (client.ssrLink === "server") {
+    serverPlugin.resolveId = async function (source, importer, resolveOptions) {
+      const serverFile = await resolveServer.call(this, source, importer, resolveOptions);
+      if (typeof serverFile !== "string") return serverFile;
+      if (!(await isFile(serverFile))) {
+        throw new Error(
+          `hx4s: ${source} is not in the link output of ${serverProjectID} (${serverFile}). ` +
+            'With ssrLink: "server", islands must be linked into the server (hx4sLinkClientInServer := true)',
+        );
+      }
+      return serverFile;
+    };
+    return [honox(honoxOptions), ignoreSbtOutput, serverPlugin];
+  }
+
+  const clientModule = `${client.module ?? "client"}.js`;
+  const clientUriPrefix = client.uriPrefix ?? "scalajs-client";
+  const clientAlias: Plugin = {
+    name: "hx4s:client-alias",
+    config: () => ({ resolve: { alias: { [`scalajs:${clientModule}`]: `${clientUriPrefix}:${clientModule}` } } }),
+  };
   serverPlugin.resolveId = async function (source, importer, resolveOptions) {
     const serverFile = await resolveServer.call(this, source, importer, resolveOptions);
     const module = /^scalajs:([A-Za-z0-9_][A-Za-z0-9_.-]*\.js)$/.exec(source)?.[1];
     if (!module || typeof serverFile !== "string") return serverFile;
-    try {
-      if ((await stat(serverFile)).isFile()) return serverFile;
-    } catch (error) {
-      if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
-    }
+    if (await isFile(serverFile)) return serverFile;
     return this.resolve(`${clientUriPrefix}:${module}`, importer, { ...resolveOptions, skipSelf: true });
   };
   return [
@@ -111,6 +128,15 @@ export default function hx4s(options: Hx4sOptions): PluginOption[] {
     scalaProject(cwd, client.projectID ?? "client", clientUriPrefix),
     clientAlias,
   ];
+}
+
+async function isFile(file: string): Promise<boolean> {
+  try {
+    return (await stat(file)).isFile();
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+    return false;
+  }
 }
 
 /** A plugin that sets the entry and output names of the client build */

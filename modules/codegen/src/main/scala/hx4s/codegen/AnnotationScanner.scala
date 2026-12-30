@@ -107,10 +107,34 @@ object AnnotationScanner {
               case d: Defn.Def => typedExport.nonEmpty && d.paramClauses.map(_.values) == List(Nil)
               case _ => false
             }
-          } yield Found.Island(entry.copy(factory = factory), marker)
+            reference = scalaPath(member, factory)
+            _ <- check(!config.directIslands || reference.nonEmpty, at(path, marker,
+              "an island linked into the server must be a val or a def without parameters returning IslandExport, in a package or object"))
+          } yield Found.Island(entry.copy(factory = factory, scalaPath = reference), marker)
         }
       }).map(found => (found, List(name -> member)))
     }
+  }
+
+  /** Returns the stable path of a component `val` or factory `def`. Other members, such as render functions and classes, are not components in Scala. */
+  private def scalaPath(member: Stat, factory: Boolean): Option[String] = {
+    def owners(tree: Option[Tree]): Option[List[String]] = tree match {
+      case None | Some(_: Source) => Some(Nil)
+      case Some(owner: Defn.Object) => owners(owner.parent).map(_ :+ owner.name.syntax)
+      case Some(owner: Pkg.Object) => owners(owner.parent).map(_ :+ owner.name.syntax)
+      case Some(owner: Pkg) => owners(owner.parent).map(_ :+ owner.ref.syntax)
+      case Some(_: Defn | _: Decl | _: Term | _: Ctor) => None
+      case Some(other) => owners(other.parent)
+    }
+    val name = member match {
+      case d: Defn.Def if factory => Some(d.name.syntax)
+      case v: Defn.Val => v.pats match {
+        case List(Pat.Var(value)) => Some(value.syntax)
+        case _ => None
+      }
+      case _ => None
+    }
+    name.flatMap(value => owners(member.parent).map(path => ("_root_" :: path ::: List(value)).mkString(".")))
   }
 
   private def islandExportType(member: Stat, config: CodegenConfig): Option[Type.Apply] = {

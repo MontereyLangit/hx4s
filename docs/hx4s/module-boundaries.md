@@ -89,14 +89,14 @@ With the templates moved to `codegen`, the problem of template strings ending up
 6. No module depends on Cloudflare-specific APIs (`cloudflare:workers`, DOs, Bindings, `@hono/vite-build/cloudflare-workers`) ([ADR 0005](adr/0005-core-independent-of-cloudflare.md)).
 7. The dependency direction between the user's projects is as follows.
    - server → shared and client → shared are allowed.
-   - **server → client is forbidden** (client implementation would mix into the server).
+   - **server → client is forbidden at compile time** (client implementation would mix into server code). A runtime-only dependency is allowed with `hx4sLinkClientInServer` ([ADR 0008](adr/0008-link-client-in-server.md)).
    - **client → server is forbidden** (server processing would leak into the client output; the core of 3ch's KB-27).
    - **shared → server and shared → client are forbidden** (server code would reach the client through shared).
    Types shared by both (island props) go in shared. These are documented as hx4s conventions.
    They are checked with the sbt dependency graph (the server is not among the client's transitive dependencies) and Vite's module graph (the client build contains no server modules).
    String checks on the bundle (3ch's `tests/client-bundle.test.js`) are a supplement that catches whatever slips past those checks, not the primary guarantee.
    - **sbt dependency graph: implemented (Phase 3 review K7)**. sbt-hx4s's `hx4sCheckDependencies` fails the build and prints the path if `hx4sClientProject` and its transitive `dependsOn` (those affecting Compile)
-     reach a project with `Hx4sPlugin` enabled, or if the server reaches the client. It runs before `hx4sGenerate` and the generation of `IslandComponents`.
+     reach a project with `Hx4sPlugin` enabled, or if the server reaches the client (with `hx4sLinkClientInServer`, if it reaches the client at compile time or doesn't depend on it directly). It runs before `hx4sGenerate` and the generation of `IslandComponents`.
      shared → server is detected as the path client → shared → server if the client depends on shared. The same goes for shared → client and server → shared → client.
    - **Vite module graph: not implemented**. Paths that slip past the sbt check (client Scala.js `@JSImport`ing the server's link output, `app/client.ts` importing a server module, etc.)
      are currently caught only by string checks on the examples' bundles ([roadmap.md](roadmap.md)).

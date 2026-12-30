@@ -32,6 +32,7 @@ ADR（1 判断 1 ファイル）:
 | [0005](adr/0005-core-independent-of-cloudflare.md) | Core は Cloudflare 固有 API に依存しない |
 | [0006](adr/0006-one-way-dependency-and-local-publish.md) | 3ch → hx4s の一方向依存と、分離直後のローカル依存 |
 | [0007](adr/0007-props-validation-and-typed-export.md) | props の検証は hx4s-core の JS 側、typed export は hx4s-react の `IslandExport[P]` |
+| [0008](adr/0008-link-client-in-server.md) | SSR 用に、実行時だけの依存で client を server にまとめてリンクする |
 
 前提となる進め方（スクラッチ再実装をしない、3ch で改善・検証してから切り出す）は
 [extraction-plan.md](extraction-plan.md) に、Effect System・DI を必須にしない方針は [architecture.md](architecture.md) の 3.4 に書いた。

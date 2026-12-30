@@ -162,6 +162,7 @@ codegen はトップレベル object の名前を問わずに読むので、プ�
 | `hx4sClientProject` | なし | `@islands` を持つ client プロジェクト。`hx4sClientSources` の既定の取り出し元。未設定なら client なし（SSR だけ）として扱い、`IslandComponents` は空の object になる |
 | `hx4sServerSources` / `hx4sClientSources` | このプロジェクト / `hx4sClientProject` の `Compile / unmanagedSources`（`.scala`） | アノテーションを読むソースファイル |
 | `hx4sProjectRoot` | `ThisBuild / baseDirectory` | 生成の基準（Vite の root）。ソースのパスはここからの相対で codegen に渡し、誤りの表示もこの相対パスになる |
+| `hx4sLinkClientInServer` | `false` | client をこのプロジェクトの `Compile` の成果物にリンクし、island を直接呼ぶ `IslandComponents` を configuration `hx4s-islands` でコンパイルする。sbt-scalajs がリンクする `Compile / fullClasspath` を `Runtime` のものに差し替える（[ADR 0008](adr/0008-link-client-in-server.md)） |
 | `hx4sRouteDir` / `hx4sIslandDir` | `<root>/app/routes` / `<root>/app/islands` | 出力先 |
 | `hx4sIslandIdPrefix`、`hx4sServerModule` / `hx4sClientModule`、`hx4sVirtualModulePrefix` | `/app/islands/`、`server` / `client`、`scalajs:` | 2.0 の固定値。変えるときは hx4s-vite と HonoX の側も合わせる（未検証） |
 | `hx4sIslandComponentsPackage` / `hx4sIslandComponentsObject` | `hx4s.generated` / `IslandComponents` | 生成 Scala の名前 |
@@ -170,13 +171,15 @@ codegen はトップレベル object の名前を問わずに読むので、プ�
 | `hx4sCodegenVersion` | プラグインと同じ版 | 解決する `hx4s-codegen_3` の版 |
 | `hx4sCodegenJavaOptions` | 空 | codegen を動かす JVM のオプション |
 | `hx4sVersion`（値） | プラグインの版 | `hx4s-core` / `hx4s-react` の依存に使う |
-| `hx4sCheckDependencies` | タスク | client（と推移的な `dependsOn`）が `Hx4sPlugin` を有効にしたプロジェクトに依存していないこと、このプロジェクトが client に依存していないことを確かめる。違反なら経路（例: `client -> mid -> server`）を出して失敗する。`hx4sGenerate` と `hx4sIslandComponents` が先に呼ぶ |
+| `hx4sCheckDependencies` | タスク | client（と推移的な `dependsOn`）が `Hx4sPlugin` を有効にしたプロジェクトに依存していないこと、このプロジェクトが client に依存していないこと（`hx4sLinkClientInServer` では、実行時だけ依存していること）を確かめる。違反なら経路（例: `client -> mid -> server`）を出して失敗する。`hx4sGenerate` と `hx4sIslandComponents` が先に呼ぶ |
 | `hx4sGenerate` | タスク | route / island の TS を生成し、今回生成した（内容が同じで据え置いた）ファイルの一覧を返す。一覧は codegen の `--output-list` から読み、プラグインは生成マーカーを持たない |
 | `hx4sIslandComponents` | タスク | `IslandComponents.scala` を `Compile / sourceManaged` に生成する。`Compile / sourceGenerators` に登録済み。入力が変わらなければ codegen を起動しない（下の「増分判定」） |
 
 `hx4sCheckDependencies` が見るのは `buildDependencies` の classpath 依存で、`dependsOn` の設定の左辺が `compile` / `runtime`（設定なしを含む）のものだけを辿る。
 `dependsOn(x % "test")` のようなテストだけの依存は対象外。server が client に依存することも拒否するのは、client の実装が server のバンドルへ直接入らず、
 仮想モジュール `scalajs:client.js` 経由に限るため（[module-boundaries.md](module-boundaries.md) 2 章）。
+`hx4sLinkClientInServer` では server から client への直接の依存が必要になり、すべての辺が `compile` か設定なしの経路を拒否する。
+直接の依存を求めるのは、`dependsOn(other)` が `other` の compile だけを取り込み、実行時だけの依存が推移しないため。
 
 増分判定（`hx4sIslandComponents`）のキーは、client のソースの内容、codegen への引数、`javaHome`、`hx4sCodegenJavaOptions`、codegen のクラスパスの並びと各 JAR（ディレクトリならその中のファイル）の内容のハッシュ。
 同じパスの SNAPSHOT の JAR を差し替えた場合も、JVM の設定を変えた場合も生成し直す。JVM の設定は生成結果に影響しないことが多いが、キーに含めても再生成が 1 回増えるだけなので含める。

@@ -16,7 +16,7 @@ Scala.js と HonoX を手書きでつないでいるプロジェクトを、hx4s
 
 1. hx4s をローカル公開し、`sbt-hx4s` と `hx4s-react` を入れる（[installation.md](installation.md)）
 2. server・client・shared の 3 つのプロジェクトに分ける。server が `Hx4sPlugin` を有効にして `hx4sClientProject := client` とする
-3. **依存の向きを整える**: client は server に依存しない。server も client に依存しない（island の実体は仮想モジュール `scalajs:client.js` 経由）。
+3. **依存の向きを整える**: client は server に依存しない。server から client への依存は、`hx4sLinkClientInServer := true` と組にした `client % "runtime->compile"` だけにする（推奨）か、まったく依存しない（[build-configuration.md](build-configuration.md#client-を-server-にまとめてリンクする)）。
    両方が使う型（props）は、どちらにも依存しない shared に置く。違反すると `hx4sCheckDependencies` が経路を示して失敗する
 4. プロジェクト名を `server` と `client` にするか、`hx4s()` の `server.projectID` / `client.projectID` で指定する
 
@@ -74,7 +74,7 @@ props に使える型は限られる（`String`・`Int`・`Double`・`Boolean`�
 5. `app/client.ts` の hydrate で `islandPropsProblem` を呼ぶ（[getting-started.md](getting-started.md)）
 6. client の出力名を変えている場合は `client.output` で指定する（[build-configuration.md](build-configuration.md)）
 
-`hx4s()` は server モードで client の sbt プロジェクトもリンクする。client の無い構成（API だけ・island の無い SSR）は `hx4s({ mode, client: false, ... })` にし、sbt 側は `hx4sClientProject` を設定しない（[api.md](api.md)、[build-configuration.md](build-configuration.md)、`examples/api-only`）。
+`hx4s()` は、`client.ssrLink` が `"server"` でなければ、server モードで client の sbt プロジェクトもリンクする。client の無い構成（API だけ・island の無い SSR）は `hx4s({ mode, client: false, ... })` にし、sbt 側は `hx4sClientProject` を設定しない（[api.md](api.md)、[build-configuration.md](build-configuration.md)、`examples/api-only`）。
 
 ## 6. Node 上のテスト
 

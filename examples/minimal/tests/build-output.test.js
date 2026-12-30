@@ -72,6 +72,13 @@ test('the API route returns with c.json and reads repeated ?tag= with c.req.quer
   assert.deepEqual(fruit, [{ id: '1', name: 'apple', tags: ['fruit', 'red'] }]);
 });
 
+test('the server bundle has one Scala runtime shared by SSR and the islands', () => {
+  const server = read(path.join(root, 'dist/server/index.js'));
+  assert.ok(server.includes('Selected: '), 'server bundle contains the island code');
+  // A string of the Scala.js runtime that appears once per link output
+  assert.equal(server.split('java.vm.specification.name').length - 1, 1);
+});
+
 test('the client bundle has no server-only code, and island chunks are separate', () => {
   const clientFiles = listFiles(path.join(root, 'dist/client')).filter((file) => file.endsWith('.js'));
   const names = clientFiles.map((file) => path.relative(path.join(root, 'dist/client'), file).replaceAll('\\', '/'));

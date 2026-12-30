@@ -82,8 +82,9 @@ Body text is escaped by React as usual. If you use `dangerouslySetInnerHTML`, th
 
 Two mechanisms keep server handlers and secrets out of the browser bundle.
 
-1. **Project split**: server and client are separate sbt projects, and the client doesn't depend on the server. The server uses the client only through Vite's virtual Island modules `scalajs:<module>.js` (the island code).
-   Scala.js builds the client as a separate link output.
+1. **Project split**: server and client are separate sbt projects, and the client doesn't depend on the server. The browser bundle is linked from the client project alone.
+   Server code uses the client only through the generated `IslandComponents`. For SSR, it calls the islands linked into the server (`hx4sLinkClientInServer`, recommended) or imports the separate client link output through the virtual modules `scalajs:<module>.js`
+   ([build-configuration.md](build-configuration.md#linking-the-client-into-the-server)).
 2. **`hx4sCheckDependencies`**: checks the sbt dependency graph. `hx4sGenerate` and `hx4sIslandComponents` call it first, so a violation fails at generation time.
 
 ```
@@ -91,6 +92,7 @@ hx4s: the client project client must not depend on the server project server (cl
 ```
 
 It checks that the client (and its transitive `dependsOn`) does not depend on a project with `Hx4sPlugin` enabled, and that the server does not depend on the client.
+With `hx4sLinkClientInServer := true`, the server must depend on the client, but only at runtime (`client % "runtime->compile"`), so that server code still can't refer to it.
 Test-only dependencies such as `dependsOn(x % "test")` are excluded.
 
 **Not checked**: Vite's module graph (including TypeScript imports). `examples/minimal` checks by string matching that the client bundle contains no server-only strings
@@ -112,13 +114,19 @@ Server tests can run on Node all the way through SSR (`ReactDOMServer.renderToSt
 
 | Specifier | Resolves to |
 | --- | --- |
-| `scalajs:<module>.js` | `$HX4S_CLIENT_JS_DIR/<module>.js` (output directory of the client's `fastLinkJS`) |
+| `scalajs:<module>.js` (only without `hx4sLinkClientInServer`) | `$HX4S_CLIENT_JS_DIR/<module>.js` (output directory of the client's `fastLinkJS`) |
 | `hono/jsx` and `hono/jsx/jsx-runtime` inside HonoX | `react` and `react/jsx-runtime` (the same replacement `hx4s()` does in production builds) |
 
 ```scala
 // build.sbt (server project; same as examples/minimal)
 import org.scalajs.jsenv.nodejs.NodeJSEnv
 
+Test / jsEnv := new NodeJSEnv(NodeJSEnv.Config().withArgs(List("--import", "hx4s-vite/node-register")))
+```
+
+Without `hx4sLinkClientInServer`, link the client first and pass its output directory.
+
+```scala
 Test / jsEnv := {
   val clientDir = (client / Compile / fastLinkJS / scalaJSLinkerOutputDirectory).value
   (client / Compile / fastLinkJS).value

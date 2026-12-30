@@ -15,12 +15,16 @@ object Hx4sPlugin extends AutoPlugin {
   object autoImport {
     /** Hidden configuration used to resolve the code generator and its runtime dependencies. */
     val Hx4sCodegen = config("hx4s-codegen").hide
+    /** Hidden configuration that compiles `IslandComponents` against the client when `hx4sLinkClientInServer` is true. */
+    val Hx4sIslands = config("hx4s-islands").hide
 
     /** Version of this plugin, used as the default code generator version. */
     val hx4sVersion: String = Hx4sBuildInfo.version
 
     /** Client project supplying island sources. An unset project gives an empty default client source list. */
     val hx4sClientProject = settingKey[ProjectReference]("The client project with @islands. Default source of hx4sClientSources. If unset, there is no client (SSR only)")
+    /** Links the client into the server's Compile output, defaulting to `false`. `IslandComponents` then refers to the islands from Scala instead of importing a separately linked client. */
+    val hx4sLinkClientInServer = settingKey[Boolean]("Links hx4sClientProject into this project's Compile link output. Needs dependsOn(client % \"runtime->compile\"). Defaults to false")
     /** Route inputs, defaulting to the server project's unmanaged Scala compile sources. */
     val hx4sServerSources = taskKey[Seq[File]]("Source files searched for @route. Defaults to this project's Compile Scala sources")
     /** Island inputs, defaulting to the configured client's unmanaged Scala compile sources. */
@@ -59,8 +63,8 @@ object Hx4sPlugin extends AutoPlugin {
     val hx4sCodegenJavaOptions = settingKey[Seq[String]]("Options for the JVM that runs hx4s-codegen")
     /** Resolved runtime classpath for the forked code generator. */
     val hx4sCodegenClasspath = taskKey[Seq[File]]("Runtime classpath of hx4s-codegen")
-    /** Fails if the client depends on a server or this server depends on the client through compile or runtime project edges. */
-    val hx4sCheckDependencies = taskKey[Unit]("Checks that the client does not depend on a project with Hx4sPlugin enabled, and that this project does not depend on the client")
+    /** Fails if the client depends on a server, or if this server depends on the client in a way that `hx4sLinkClientInServer` does not allow. */
+    val hx4sCheckDependencies = taskKey[Unit]("Checks that the client does not depend on a project with Hx4sPlugin enabled, and that this project does not depend on the client (or, with hx4sLinkClientInServer, depends on it only at runtime)")
     /** Checks dependencies and generates route and island wrappers. Returns the written and unchanged output paths. */
     val hx4sGenerate = taskKey[Seq[File]]("Generates route / island TS files and returns the files generated (or kept because their content was identical)")
     /** Checks dependencies and generates the Scala SSR object as a managed compile source from client sources. */
@@ -71,9 +75,9 @@ object Hx4sPlugin extends AutoPlugin {
 
   private val MainClass = "hx4s.codegen.CodegenMain"
 
-  override def projectConfigurations: Seq[Configuration] = Seq(Hx4sCodegen)
+  override def projectConfigurations: Seq[Configuration] = Seq(Hx4sCodegen, Hx4sIslands)
 
-  override def projectSettings: Seq[Setting[_]] = Seq(
+  override def projectSettings: Seq[Setting[_]] = inConfig(Hx4sIslands)(Defaults.configSettings) ++ Seq(
     libraryDependencies += Hx4sBuildInfo.organization % "hx4s-codegen_3" % hx4sCodegenVersion.value % Hx4sCodegen,
     hx4sCodegenVersion := Hx4sBuildInfo.version,
     hx4sCodegenJavaOptions := Seq.empty,
@@ -94,11 +98,41 @@ object Hx4sPlugin extends AutoPlugin {
     hx4sVirtualModulePrefix := "scalajs:",
     hx4sBanner := Seq.empty,
     hx4sGeneratedMarker := None,
+    hx4sLinkClientInServer := false,
+    // sbt-scalajs links Compile / fullClasspath, which has no runtime-only dependencies. The compiler uses dependencyClasspath, so it still cannot see the client
+    Compile / fullClasspath := Def.taskIf {
+      if (hx4sLinkClientInServer.value) (Runtime / fullClasspath).value
+      else (Compile / fullClasspath).value
+    }.value,
     hx4sCheckDependencies := checkDependenciesTask.value,
     hx4sGenerate := generateTask.value,
     hx4sIslandComponents := islandComponentsTask.value,
-    Compile / sourceGenerators += hx4sIslandComponents.taskValue
-  )
+    Compile / sourceGenerators += Def.taskIf {
+      if (hx4sLinkClientInServer.value) Seq.empty[File]
+      else hx4sIslandComponents.value
+    }.taskValue,
+    Hx4sIslands / sources := hx4sIslandComponents.value,
+    Hx4sIslands / resources := Seq.empty,
+    // The client's classes and the versions resolved for the server, which includes the client's libraries through the runtime dependency
+    Hx4sIslands / internalDependencyClasspath := Def.taskDyn {
+      hx4sClientProject.?.value match {
+        case Some(client) => Def.task((client / Compile / exportedProducts).value ++ (client / Compile / internalDependencyClasspath).value ++
+          (client / Compile / unmanagedClasspath).value)
+        case None => Def.task(Seq.empty[Attributed[File]])
+      }
+    }.value,
+    Hx4sIslands / internalDependencyPicklePath := {
+      val converter = fileConverter.value
+      (Hx4sIslands / internalDependencyClasspath).value.map(_.map(file => converter.toVirtualFile(file.toPath)))
+    },
+    Hx4sIslands / externalDependencyClasspath := (Runtime / managedClasspath).value
+  ) ++ Seq(Compile, Runtime, Test).map { configuration =>
+    // Server code sees only the compiled IslandComponents
+    configuration / externalDependencyClasspath ++= Def.taskIf {
+      if (hx4sLinkClientInServer.value) (Hx4sIslands / exportedProducts).value
+      else Seq.empty[Attributed[File]]
+    }.value
+  }
 
   private def scalaSources(files: Seq[File]): Seq[File] = files.filter(_.getName.endsWith(".scala")).sortBy(_.getAbsolutePath)
 
@@ -119,7 +153,7 @@ object Hx4sPlugin extends AutoPlugin {
   private lazy val checkDependenciesTask: Def.Initialize[Task[Unit]] = Def.task {
     val server = thisProjectRef.value
     val servers = loadedBuild.value.allProjectRefs.collect { case (ref, project) if project.autoPlugins.contains(Hx4sPlugin) => ref }.toSet
-    DependencyCheck.problems(server, clientRefTask.value, servers, buildDependencies.value.classpath) match {
+    DependencyCheck.problems(server, clientRefTask.value, servers, buildDependencies.value.classpath, hx4sLinkClientInServer.value) match {
       case Nil => ()
       case problems => throw new MessageOnlyException(problems.mkString("\n"))
     }
@@ -142,7 +176,8 @@ object Hx4sPlugin extends AutoPlugin {
       "--island-bridge", hx4sIslandBridge.value,
       "--island-export-type", hx4sIslandExportType.value,
       "--annotation-package", hx4sAnnotationPackage.value,
-      "--virtual-module-prefix", hx4sVirtualModulePrefix.value
+      "--virtual-module-prefix", hx4sVirtualModulePrefix.value,
+      "--island-reference", if (hx4sLinkClientInServer.value) "scala" else "js-module"
     ) ++ sources("server-sources", hx4sServerSources.value) ++ sources("client-sources", hx4sClientSources.value) ++
       hx4sBanner.value.flatMap(line => Seq("--banner", line)) ++
       hx4sGeneratedMarker.value.toSeq.flatMap(marker => Seq("--generated-marker", marker))

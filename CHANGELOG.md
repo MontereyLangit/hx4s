@@ -28,6 +28,8 @@ Versions follow [SemVer](https://semver.org/) (during `0.x`, a minor version may
 - **hx4s-vite**: the `hx4s()` Vite plugin (registers the server / client Scala.js projects and serializes `buildStart`, the `scalajs:client.js` alias, honox's React settings, output names of the client build),
   `client: false` for setups without a client (API only, SSR without islands),
   props validation before hydration, `islandPropsProblem` in `hx4s-vite/client` (including islands inside templates), Node loader `hx4s-vite/node-loader` and `node-register`
+- **Linking the client into the server** (recommended): `hx4sLinkClientInServer` (sbt-hx4s) and `client.ssrLink: "server"` (hx4s-vite) put one copy of the Scala runtime in the server bundle. `IslandComponents` then calls the islands directly from Scala instead of importing JavaScript modules,
+  while server code still can't refer to the client. The default is unchanged, and the browser bundle is still linked from the client alone
 - **scripts**: `publish-local.mjs` (local publish, publish record, `--verify`), `setup-example.mjs`, `check-independence.mjs`
 - The version is defined in one place, `version.txt` (the sbt default and the local publish version derive from it, and a test detects mismatches with `vite/package.json`)
 - **examples/minimal**: a minimal SSR + Islands app (dynamic routes, POST, a JSON API, two kinds of islands). Runs on Cloudflare Workers

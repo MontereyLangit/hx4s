@@ -20,7 +20,7 @@ See [getting-started.md](getting-started.md) for how to run it.
 
 | Path | Role |
 | --- | --- |
-| `build.sbt` / `project/plugins.sbt` | Three projects: `shared`, `server` and `client`. `hx4sClientProject`, and the server's `Test / jsEnv` (the Node loader and linking the client first). The plugin version is read from the environment variable `HX4S_VERSION` or `target/local/hx4s-version.txt` |
+| `build.sbt` / `project/plugins.sbt` | Three projects: `shared`, `server` and `client`. `hx4sClientProject`, and the server's `Test / jsEnv` (the Node loader), and `hx4sLinkClientInServer`, which links the islands into the server for SSR. The plugin version is read from the environment variable `HX4S_VERSION` or `target/local/hx4s-version.txt` |
 | `shared/.../Props.scala` | Island props traits and `JsField` validation rules (`CounterProps`, `ItemListProps`, etc.) |
 | `server/.../Main.scala` | `@route` handlers and `renderShell` (the HTML shell) |
 | `server/.../Pages.scala` | Page SSR. Islands are placed with the generated `IslandComponents` |
