@@ -21,11 +21,13 @@ object CodegenMain {
    */
   final case class Invocation(command: Command, config: CodegenConfig, outputList: Option[Path])
 
+  /** Values of `--island-reference` and whether they refer to islands from Scala. */
+  private val IslandReferences = Map("js-module" -> false, "scala" -> true)
   private val Repeatable = Set("server-sources", "client-sources", "banner")
   private val Keys = Set(
     "project-root", "server-sources", "client-sources", "server-module", "client-module", "route-dir", "island-dir",
     "island-id-prefix", "scala-output", "scala-package", "scala-object", "island-bridge", "island-export-type", "annotation-package",
-    "virtual-module-prefix", "banner", "generated-marker", "output-list"
+    "virtual-module-prefix", "island-reference", "banner", "generated-marker", "output-list"
   )
 
   /**
@@ -89,7 +91,10 @@ object CodegenMain {
     def single(key: String): Option[String] = values.get(key).flatMap(_.headOption)
     def many(key: String): List[String] = values.getOrElse(key, Nil).filter(_.nonEmpty)
     val projectRoot = single("project-root").fold(workingDirectory)(Paths.get(_)).toAbsolutePath.normalize()
-    if (repeated.nonEmpty) Left(repeated)
+    val reference = single("island-reference")
+    val invalidReference = reference.filterNot(IslandReferences.contains).map(value =>
+      error(s"--island-reference must be ${IslandReferences.keys.toList.sorted.mkString(" or ")}, found $value"))
+    if (repeated.nonEmpty || invalidReference.nonEmpty) Left(repeated ++ invalidReference)
     else {
       val base = CodegenConfig.default(projectRoot, many("server-sources"), many("client-sources"))
       val config = base.copy(
@@ -105,6 +110,7 @@ object CodegenMain {
         islandExportType = single("island-export-type").getOrElse(base.islandExportType),
         annotationPackage = single("annotation-package").getOrElse(base.annotationPackage),
         virtualModulePrefix = single("virtual-module-prefix").getOrElse(base.virtualModulePrefix),
+        directIslands = reference.map(IslandReferences).getOrElse(base.directIslands),
         banner = values.getOrElse("banner", base.banner),
         generatedMarker = single("generated-marker").getOrElse(base.generatedMarker)
       )

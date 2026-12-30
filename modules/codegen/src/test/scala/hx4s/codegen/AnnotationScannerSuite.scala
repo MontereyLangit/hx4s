@@ -57,6 +57,23 @@ class AnnotationScannerSuite extends FunSuite {
     assertEquals(entries.map(_.filePath), List("a.ts", "b.ts"))
   }
 
+  test("islands carry the Scala path used to link them into the server") {
+    val source = """package example
+      |package client
+      |object Entry {
+      |  @islands[pkg.P]("factory") @JSExportTopLevel("FactoryJs", "client") def factory(): IslandExport[pkg.P] = create
+      |  @islands("value") @JSExportTopLevel("ValueJs", "client") val `type` = component
+      |  @islands("render") @JSExportTopLevel("RenderJs", "client") def render(props: P) = component
+      |}
+      |""".stripMargin
+    val entries = AnnotationScanner.islands(List("X.scala" -> source), config).toOption.get
+    assertEquals(entries.map(entry => entry.exportedName -> entry.scalaPath), List(
+      "FactoryJs" -> Some("_root_.example.client.Entry.factory"), "RenderJs" -> None, "ValueJs" -> Some("_root_.example.client.Entry.`type`")))
+    val errors = AnnotationScanner.islands(List("X.scala" -> source), config.copy(directIslands = true)).left.toOption.get
+    assertEquals(errors.map(_.line), List(Some(6)))
+    assert(errors.head.message.contains("must be a val or a def without parameters returning IslandExport"), errors)
+  }
+
   test("fully qualified annotations are read too") {
     val entries = routes("""@example.annotations.route("x.ts") @scala.scalajs.js.annotation.JSExportTopLevel("x", "server") def x() = 1""")
     assertEquals(entries.map(_.map(_.filePath)), Right(List("x.ts")))
@@ -64,7 +81,7 @@ class AnnotationScannerSuite extends FunSuite {
 
   test("islands derive the export and the source module") {
     assertEquals(islands("""@islands("widgets/view.tsx") @JSExportTopLevel("ItemView", "client") val view = 1"""),
-      Right(List(IslandEntry("widgets/view.tsx", "ItemView", "client.js"))))
+      Right(List(IslandEntry("widgets/view.tsx", "ItemView", "client.js", scalaPath = Some("_root_.Main.view")))))
   }
 
   test("the props type argument of an island accepts only fully qualified names") {

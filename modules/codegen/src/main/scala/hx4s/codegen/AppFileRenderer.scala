@@ -49,11 +49,17 @@ object AppFileRenderer {
     ))
   }
 
-  /** Renders a Scala object with one typed SSR method per island, ordered by file path. Factory results are cached lazily. */
+  /**
+   * Renders a Scala object with one typed SSR method per island, ordered by file path. Factory results are cached lazily.
+   *
+   * With `directIslands`, the methods refer to the annotated Scala members, so the Scala.js linker sees the dependency on the client.
+   * Otherwise they import the JavaScript modules of a separately linked client.
+   */
   def islandComponents(entries: List[IslandEntry], config: CodegenConfig): String = {
     val sorted = entries.sortBy(_.filePath)
     val header = lines(config.banner :+ s"package ${config.scalaPackage}")
     if (sorted.isEmpty) s"$header\nobject ${config.scalaObject} {}\n"
+    else if (config.directIslands) s"$header\n${directComponents(sorted, config)}"
     else {
       val imports =
         """
@@ -61,7 +67,6 @@ object AppFileRenderer {
           |import scala.scalajs.js
           |import scala.scalajs.js.annotation.JSImport
           |""".stripMargin
-      def props(entry: IslandEntry): String = entry.propsType.getOrElse("_root_.scala.scalajs.js.Object")
       val components = sorted.zipWithIndex.map { case (entry, index) =>
         val function = s"js.Function1[${props(entry)}, React.Node]"
         val (parent, mixin, apply) =
@@ -84,16 +89,32 @@ object AppFileRenderer {
       val cache = if (factories.isEmpty) "" else
         s"\nprivate object $cacheName {\n${factories.mkString("\n")}\n}\n"
       val methods = sorted.zipWithIndex.map { case (entry, index) =>
-        val componentName = quote(s"${config.islandIdPrefix}${entry.filePath}")
         val imported = s"_root_.${config.scalaPackage}.IslandComponent$index"
-        val component = if (entry.factory) s"_root_.${config.scalaPackage}.$cacheName.component$index" else imported
-        s"""  def `${entry.exportedName}`(props: ${props(entry)}): _root_.japgolly.scalajs.react.vdom.VdomElement = {
-           |    _root_.${config.islandBridge}($component, props, $componentName)
-           |  }
-           |
-           |""".stripMargin
+        method(entry, if (entry.factory) s"_root_.${config.scalaPackage}.$cacheName.component$index" else imported, config)
       }.mkString
       s"$header$imports$components$cache\nobject ${config.scalaObject} {\n$methods}\n"
     }
+  }
+
+  private def props(entry: IslandEntry): String = entry.propsType.getOrElse("_root_.scala.scalajs.js.Object")
+
+  private def method(entry: IslandEntry, component: String, config: CodegenConfig): String =
+    s"""  def `${entry.exportedName}`(props: ${props(entry)}): _root_.japgolly.scalajs.react.vdom.VdomElement = {
+       |    _root_.${config.islandBridge}($component, props, ${quote(s"${config.islandIdPrefix}${entry.filePath}")})
+       |  }
+       |
+       |""".stripMargin
+
+  /** The type ascription on factories lets the compiler compare the props type with the island's definition. */
+  private def directComponents(entries: List[IslandEntry], config: CodegenConfig): String = {
+    val cacheName = s"${config.scalaObject}Cache"
+    val components = entries.zipWithIndex.flatMap { case (entry, index) => entry.scalaPath.map { path =>
+      val component = if (entry.factory) s"($path(): _root_.${config.islandExportType}[${props(entry)}])" else path
+      s"  lazy val component$index = $component.asInstanceOf[_root_.japgolly.scalajs.react.facade.React.ComponentType[${props(entry)}]]\n"
+    } }.mkString
+    val methods = entries.zipWithIndex.map { case (entry, index) =>
+      method(entry, s"_root_.${config.scalaPackage}.$cacheName.component$index", config)
+    }.mkString
+    s"private object $cacheName {\n$components}\n\nobject ${config.scalaObject} {\n$methods}\n"
   }
 }

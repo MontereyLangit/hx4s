@@ -20,7 +20,7 @@ minimal と api-only は小規模プロジェクトの構成例。規模を広�
 
 | パス | 役割 |
 | --- | --- |
-| `build.sbt` / `project/plugins.sbt` | `shared`・`server`・`client` の 3 プロジェクト。`hx4sClientProject` と、server の `Test / jsEnv`（Node の loader と client の先行リンク）。プラグインの版は環境変数 `HX4S_VERSION` か `target/local/hx4s-version.txt` から読む |
+| `build.sbt` / `project/plugins.sbt` | `shared`・`server`・`client` の 3 プロジェクト。`hx4sClientProject` と、server の `Test / jsEnv`（Node の loader）、SSR 用に island を server にリンクする `hx4sLinkClientInServer`。プラグインの版は環境変数 `HX4S_VERSION` か `target/local/hx4s-version.txt` から読む |
 | `shared/.../Props.scala` | island の props の trait と `JsField` の検証規則（`CounterProps`、`ItemListProps` ほか） |
 | `server/.../Main.scala` | `@route` のハンドラと `renderShell`（HTML のシェル） |
 | `server/.../Pages.scala` | ページの SSR。island は生成された `IslandComponents` で置く |

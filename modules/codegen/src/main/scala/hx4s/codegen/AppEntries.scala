@@ -38,8 +38,10 @@ final case class RouteEntry(filePath: String, handlers: List[RouteHandler]) {
  * @param sourceModule Scala.js module filename including `.js`, before the virtual module prefix.
  * @param propsType Fully qualified props type prefixed with `_root_.`, or `None` for `scala.scalajs.js.Object`.
  * @param factory Whether the export must be invoked to obtain the component.
+ * @param scalaPath Fully qualified Scala path of the annotated `val` or factory `def`, prefixed with `_root_.`. `None` if Scala code cannot use the member as a component.
  */
-final case class IslandEntry(filePath: String, exportedName: String, sourceModule: String, propsType: Option[String] = None, factory: Boolean = false)
+final case class IslandEntry(filePath: String, exportedName: String, sourceModule: String, propsType: Option[String] = None, factory: Boolean = false,
+                             scalaPath: Option[String] = None)
 
 /**
  * Holds the discovered output entries.

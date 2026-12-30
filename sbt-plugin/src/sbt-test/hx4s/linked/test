@@ -1,0 +1,9 @@
+> server/hx4sCheckDependencies
+# IslandComponents refers to the client directly, and the server runs with it
+> server/run
+> checkClasspath
+> checkMessages
+
+# Server code cannot reference the client implementation
+$ copy-file changes/ServerUsesClient.scala server/src/main/scala/app/Server.scala
+-> server/compile

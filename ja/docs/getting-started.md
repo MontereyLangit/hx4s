@@ -26,7 +26,7 @@ npm test                                       # sbt test と、SSR・POST・バ
 ```
 
 - `npm test` の E2E は Playwright の Chromium を使う。先に `npx playwright install chromium` を実行する。`HX4S_SKIP_E2E=1` で E2E だけ飛ばせる。
-- `npm run build` は sbt を 4 回起動する（生成で 1 回、client ビルドで 1 回、server ビルドで server と client のリンクに 2 回）。
+- `npm run build` は sbt を 3 回起動する（生成、client ビルド、server ビルドで 1 回ずつ）。
   Phase 3 の検証では 1 回あたり 15〜30 秒だった（[reviews/phase3-review.md](hx4s/reviews/phase3-review.md)）。
 - `npm run dev` は Vite の dev server ではない。ビルドしてから `wrangler dev` を起動するので、HMR は無い。
 
@@ -72,7 +72,7 @@ addSbtPlugin("io.github.montereylangit" % "sbt-hx4s"    % "<hx4s の版>")
 addSbtPlugin("org.scala-js"             % "sbt-scalajs" % "1.22.0")
 ```
 
-`build.sbt`。server だけが `Hx4sPlugin` を有効にし、`hx4sClientProject` で client を指す。server は client に依存しない（client の island は Vite の仮想モジュール `scalajs:client.js` で読む）。
+`build.sbt`。server だけが `Hx4sPlugin` を有効にし、`hx4sClientProject` で client を指す。server は client に実行時だけ依存する。`hx4sLinkClientInServer` が SSR 用に island をリンクするが、server のコードからは参照できない（[build-configuration.md](build-configuration.md#client-を-server-にまとめてリンクする)）。client は server に依存してはならない。
 
 ```scala
 ThisBuild / scalaVersion := "3.3.8"
@@ -90,9 +90,9 @@ lazy val shared = project
 // @route のハンドラと SSR
 lazy val server = project
   .enablePlugins(ScalaJSPlugin, Hx4sPlugin)
-  .dependsOn(shared)
+  .dependsOn(shared, client % "runtime->compile")
   .settings(commonSettings)
-  .settings(hx4sClientProject := client)
+  .settings(hx4sClientProject := client, hx4sLinkClientInServer := true)
 
 // ブラウザへ配る island
 lazy val client = project
@@ -190,7 +190,7 @@ import hx4s from "hx4s-vite";
 
 // client: dist/client/static/*（静的配信）、server: dist/server/index.js（Worker）
 export default defineConfig(({ mode }) => {
-  const plugins = hx4s({ mode, sbt: { cwd: import.meta.dirname } });
+  const plugins = hx4s({ mode, sbt: { cwd: import.meta.dirname }, client: { ssrLink: "server" } });
   if (mode === "client") {
     return { plugins, build: { outDir: "dist/client" } };
   }

@@ -16,7 +16,7 @@ Existing hx4s projects can drop the final `.ts` from `@route` and `.tsx` from `@
 
 1. Publish hx4s locally and add `sbt-hx4s` and `hx4s-react` ([installation.md](installation.md))
 2. Split into three projects: server, client and shared. The server enables `Hx4sPlugin` and sets `hx4sClientProject := client`
-3. **Fix the dependency direction**: the client doesn't depend on the server. The server doesn't depend on the client either (island code goes through the virtual module `scalajs:client.js`).
+3. **Fix the dependency direction**: the client doesn't depend on the server. The server depends on the client only as `client % "runtime->compile"` with `hx4sLinkClientInServer := true` (recommended), or not at all ([build-configuration.md](build-configuration.md#linking-the-client-into-the-server)).
    Put types used by both (props) in shared, which depends on neither. Violations make `hx4sCheckDependencies` fail and show the path
 4. Name the projects `server` and `client`, or specify them with `server.projectID` / `client.projectID` of `hx4s()`
 
@@ -74,7 +74,7 @@ Your own Context facade can be replaced with `hx4s.hono.Context[Env, R]`.
 5. Call `islandPropsProblem` in the hydrate function of `app/client.ts` ([getting-started.md](getting-started.md))
 6. If you changed the client's output names, specify them with `client.output` ([build-configuration.md](build-configuration.md))
 
-In server mode, `hx4s()` also links the client sbt project. For setups without a client (API only, SSR without islands), use `hx4s({ mode, client: false, ... })` and don't set `hx4sClientProject` on the sbt side ([api.md](api.md), [build-configuration.md](build-configuration.md), `examples/api-only`).
+In server mode, `hx4s()` also links the client sbt project unless `client.ssrLink` is `"server"`. For setups without a client (API only, SSR without islands), use `hx4s({ mode, client: false, ... })` and don't set `hx4sClientProject` on the sbt side ([api.md](api.md), [build-configuration.md](build-configuration.md), `examples/api-only`).
 
 ## 6. Tests on Node
 

@@ -23,6 +23,7 @@ object TestConfig {
     islandExportType = "example.bridge.IslandExport",
     annotationPackage = "example.annotations",
     virtualModulePrefix = "scalajs:",
+    directIslands = false,
     banner = List("// generated-by-test", "// do not edit"),
     generatedMarker = "// generated-by-test"
   )

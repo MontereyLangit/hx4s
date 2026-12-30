@@ -67,6 +67,19 @@ class AppFileRendererSuite extends FunSuite {
     assert(!source.contains("@JSImport(\"/app/islands"))
   }
 
+  test("directIslands refers to the Scala members and imports no JavaScript module") {
+    val linked = List(
+      IslandEntry("counter.tsx", "CounterJs", "client.js", Some("_root_.pkg.CounterProps"), factory = true, Some("_root_.client.Main.counter")),
+      IslandEntry("panel.tsx", "PanelJs", "client.js", scalaPath = Some("_root_.client.Main.panel"))
+    )
+    val source = AppFileRenderer.islandComponents(linked, config.copy(directIslands = true))
+    assert(dialects.Scala3(source).parse[Source].toOption.nonEmpty, source)
+    assert(!source.contains("@JSImport") && !source.contains("scalajs:"), source)
+    assert(source.contains(s"(_root_.client.Main.counter(): _root_.${config.islandExportType}[_root_.pkg.CounterProps])"), source)
+    assert(source.contains("lazy val component1 = _root_.client.Main.panel.asInstanceOf"), source)
+    assert(source.contains("""_root_.example.bridge.Island(_root_.example.generated.IslandsCache.component0, props, "/app/islands/counter.tsx")"""), source)
+  }
+
   test("with no islands, only an empty object is output") {
     val source = AppFileRenderer.islandComponents(Nil, config)
     val tree = dialects.Scala3(source).parse[Source].get

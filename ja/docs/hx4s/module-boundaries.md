@@ -89,14 +89,14 @@
 6. どのモジュールも Cloudflare 固有 API（`cloudflare:workers`、DO、Bindings、`@hono/vite-build/cloudflare-workers`）に依存しない（[ADR 0005](adr/0005-core-independent-of-cloudflare.md)）。
 7. 利用側のプロジェクト間の依存方向を次のとおりにする。
    - server → shared、client → shared は可。
-   - **server → client は禁止**（server に client の実装が混ざる）。
+   - **server → client はコンパイル時の依存を禁止**（server のコードに client の実装が混ざる）。実行時だけの依存は `hx4sLinkClientInServer` で使える（[ADR 0008](adr/0008-link-client-in-server.md)）。
    - **client → server は禁止**（client の成果物にサーバ処理が混入する。3ch の KB-27 の本体）。
    - **shared → server、shared → client は禁止**（shared 経由で server のコードが client に届く）。
    両者が共有する型（island の Props）は shared に置く。これらは hx4s の規約として文書化する。
    検査は、sbt の依存グラフ（client の推移的依存に server が入らないこと）と、Vite のモジュールグラフ（client ビルドに server のモジュールが入らないこと）で行う。
    バンドルの文字列検査（3ch の `tests/client-bundle.test.js`）は、これらの検査をすり抜けたものを拾う補助であって、主たる保証ではない。
    - **sbt の依存グラフ: 実装済み（Phase 3 レビュー K7）**。sbt-hx4s の `hx4sCheckDependencies` が、`hx4sClientProject` とその推移的な `dependsOn`（Compile に効くもの）が
-     `Hx4sPlugin` を有効にしたプロジェクトに届くか、server が client に届けば、経路を出してビルドを失敗させる。`hx4sGenerate` と `IslandComponents` の生成の前に走る。
+     `Hx4sPlugin` を有効にしたプロジェクトに届くか、server が client に届けば（`hx4sLinkClientInServer` では、コンパイル時に届くか、直接依存していなければ）、経路を出してビルドを失敗させる。`hx4sGenerate` と `IslandComponents` の生成の前に走る。
      shared → server は、client が shared に依存していれば client → shared → server の経路として検出する。shared → client、server → shared → client も同じ。
    - **Vite のモジュールグラフ: 未実装**。sbt の検査をすり抜ける経路（client の Scala.js が server のリンク成果物を `@JSImport` する、`app/client.ts` が server 用のモジュールを import する など）は、
      今は examples のバンドルの文字列検査でしか見ていない（[roadmap.md](roadmap.md)）。

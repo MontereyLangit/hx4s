@@ -82,8 +82,9 @@ props を `<script type="application/json">` に置く方式は採っていな�
 
 server のハンドラや秘匿値がブラウザのバンドルに入らないように、次の 2 つで守る。
 
-1. **プロジェクトの分割**: server と client を別の sbt プロジェクトにし、client は server に依存しない。server は Vite の仮想モジュール `scalajs:<module>.js` を通じて client の Island を参照する。
-   Scala.js は client を別のリンク成果物として作る。
+1. **プロジェクトの分割**: server と client を別の sbt プロジェクトにし、client は server に依存しない。ブラウザ用のバンドルは client プロジェクトだけをリンクして作る。
+   server のコードは、生成される `IslandComponents` を通じてだけ client を使う。SSR では、server にリンクした island を直接呼ぶ（`hx4sLinkClientInServer`。推奨）か、別にリンクした client の成果物を仮想モジュール `scalajs:<module>.js` で import する
+   （[build-configuration.md](build-configuration.md#client-を-server-にまとめてリンクする)）。
 2. **`hx4sCheckDependencies`**: sbt の依存グラフを検査する。`hx4sGenerate` と `hx4sIslandComponents` が先に呼ぶので、違反があると生成の時点で失敗する。
 
 ```
@@ -91,6 +92,7 @@ hx4s: the client project client must not depend on the server project server (cl
 ```
 
 検査するのは、client（と推移的な `dependsOn`）が `Hx4sPlugin` を有効にしたプロジェクトに依存していないこと、server が client に依存していないこと。
+`hx4sLinkClientInServer := true` では、server から client への依存が必要になるが、実行時だけ（`client % "runtime->compile"`）に限る。server のコードから client を参照できないのは変わらない。
 `dependsOn(x % "test")` のようなテストだけの依存は対象外。
 
 **検査していないこと**: Vite のモジュールグラフ（TypeScript の import を含む）。`examples/minimal` は、client のバンドルに server だけの文字列が入っていないことを文字列で検査している
@@ -112,13 +114,19 @@ server のテストは Node 上で、SSR（`ReactDOMServer.renderToStaticMarkup`
 
 | 指定子 | 解決先 |
 | --- | --- |
-| `scalajs:<module>.js` | `$HX4S_CLIENT_JS_DIR/<module>.js`（client の `fastLinkJS` の出力ディレクトリ） |
+| `scalajs:<module>.js`（`hx4sLinkClientInServer` を使わないときだけ） | `$HX4S_CLIENT_JS_DIR/<module>.js`（client の `fastLinkJS` の出力ディレクトリ） |
 | HonoX 内の `hono/jsx`・`hono/jsx/jsx-runtime` | `react`・`react/jsx-runtime`（`hx4s()` が本番ビルドでしている置換と同じ） |
 
 ```scala
 // build.sbt（server プロジェクト。examples/minimal と同じ）
 import org.scalajs.jsenv.nodejs.NodeJSEnv
 
+Test / jsEnv := new NodeJSEnv(NodeJSEnv.Config().withArgs(List("--import", "hx4s-vite/node-register")))
+```
+
+`hx4sLinkClientInServer` を使わないときは、先に client をリンクし、その出力ディレクトリを渡す。
+
+```scala
 Test / jsEnv := {
   val clientDir = (client / Compile / fastLinkJS / scalaJSLinkerOutputDirectory).value
   (client / Compile / fastLinkJS).value

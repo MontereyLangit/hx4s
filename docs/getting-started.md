@@ -26,7 +26,7 @@ npm test                                       # sbt test, plus SSR, POST, bundl
 ```
 
 - The E2E tests in `npm test` use Playwright's Chromium. Run `npx playwright install chromium` first. `HX4S_SKIP_E2E=1` skips only the E2E tests.
-- `npm run build` starts sbt four times (once for generation, once for the client build, and twice in the server build to link the server and the client).
+- `npm run build` starts sbt three times (once each for generation, the client build and the server build).
   In the Phase 3 verification, each run took 15–30 seconds ([reviews/phase3-review.md](hx4s/reviews/phase3-review.md)).
 - `npm run dev` is not the Vite dev server. It builds and then starts `wrangler dev`, so there is no HMR.
 
@@ -72,7 +72,7 @@ addSbtPlugin("io.github.montereylangit" % "sbt-hx4s"    % "<hx4s version>")
 addSbtPlugin("org.scala-js"             % "sbt-scalajs" % "1.22.0")
 ```
 
-`build.sbt`. Only the server enables `Hx4sPlugin` and points to the client with `hx4sClientProject`. The server does not depend on the client (the client's islands are loaded through Vite's virtual module `scalajs:client.js`).
+`build.sbt`. Only the server enables `Hx4sPlugin` and points to the client with `hx4sClientProject`. The server depends on the client only at runtime: `hx4sLinkClientInServer` links the islands for SSR, but server code can't refer to them ([build-configuration.md](build-configuration.md#linking-the-client-into-the-server)). The client must not depend on the server.
 
 ```scala
 ThisBuild / scalaVersion := "3.3.8"
@@ -90,9 +90,9 @@ lazy val shared = project
 // @route handlers and SSR
 lazy val server = project
   .enablePlugins(ScalaJSPlugin, Hx4sPlugin)
-  .dependsOn(shared)
+  .dependsOn(shared, client % "runtime->compile")
   .settings(commonSettings)
-  .settings(hx4sClientProject := client)
+  .settings(hx4sClientProject := client, hx4sLinkClientInServer := true)
 
 // Islands shipped to the browser
 lazy val client = project
@@ -190,7 +190,7 @@ import hx4s from "hx4s-vite";
 
 // client: dist/client/static/* (static assets), server: dist/server/index.js (Worker)
 export default defineConfig(({ mode }) => {
-  const plugins = hx4s({ mode, sbt: { cwd: import.meta.dirname } });
+  const plugins = hx4s({ mode, sbt: { cwd: import.meta.dirname }, client: { ssrLink: "server" } });
   if (mode === "client") {
     return { plugins, build: { outDir: "dist/client" } };
   }

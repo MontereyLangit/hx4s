@@ -16,6 +16,7 @@ Enable `Hx4sPlugin` in the server project (its `trigger` is `noTrigger`). The on
 | --- | --- | --- | --- |
 | `hx4sVersion` | value (`String`) | The plugin's version | Used for dependencies such as `hx4s-react` |
 | `hx4sClientProject` | `ProjectReference` | Not set | The client project with `@islands`. If not set, the setup is treated as client-less (SSR only), and `IslandComponents` is empty |
+| `hx4sLinkClientInServer` | `Boolean` | `false` | Links the client into this project's `Compile` link output, so that SSR and the islands share one Scala runtime. Needs `dependsOn(client % "runtime->compile")` and `client.ssrLink: "server"` in `hx4s()`. **Recommended** ([below](#linking-the-client-into-the-server)) |
 | `hx4sServerSources` | `Seq[File]` (task) | `.scala` files in this project's `Compile / unmanagedSources` | Sources searched for `@route` |
 | `hx4sClientSources` | `Seq[File]` (task) | `.scala` files in `Compile / unmanagedSources` of `hx4sClientProject` | Sources searched for `@islands` |
 | `hx4sProjectRoot` | `File` | `ThisBuild / baseDirectory` | Base directory for generation (Vite's root). Paths in error messages are relative to it |
@@ -61,6 +62,7 @@ const plugins = hx4s({ mode, sbt: { cwd: import.meta.dirname } });
 | `client` | `{}` | Client settings. `false` means a setup without a client (API only, SSR without islands). Use it when `hx4sClientProject` is not set |
 | `client.projectID` | `"client"` | ID of the sbt project with `@islands` |
 | `client.module` | `"client"` | Client module given priority during SSR resolution. Other module IDs are resolved from the client link output if absent from the server output |
+| `client.ssrLink` | `"client"` | Link output from which SSR reads the islands. `"server"` goes with `hx4sLinkClientInServer := true` and is **recommended**. `"client"` links the client separately. No effect on `mode: "client"` |
 | `client.entry` | `"./app/client.ts"` | Entry of the client build (a string or an array) |
 | `client.uriPrefix` | `"scalajs-client"` | Prefix of the virtual module that reads the client link output in the server build |
 | `client.output.entryFileNames` | `"static/client.js"` | Output name of the client entry |
@@ -74,6 +76,7 @@ The return value is `PluginOption[]`.
 | --- | --- |
 | `"client"` | The client Scala.js project, and a plugin that sets output names and `emptyOutDir: false` |
 | Anything else | `honox()`, the server and client Scala.js projects, the alias `scalajs:client.js` → `scalajs-client:client.js` |
+| Anything else (`client.ssrLink: "server"`) | `honox()` and the server Scala.js project |
 | Anything else (`client: false`) | Only `honox()` and the server Scala.js project |
 
 Combining `client: false` with `mode: "client"` makes `hx4s()` throw (there is no client build). See `examples/api-only` for an example ([api.md](api.md)).
@@ -98,9 +101,36 @@ vite build --mode client   # dist/client/static/client.js, dist/client/static/as
 vite build                 # dist/server/index.js (Worker)
 ```
 
-- The server build links both the server and the client Scala.js projects (SSR imports the client link output). The client is built separately as a bundle for static serving
+- The client build always links the client project alone, as a bundle for static serving
+- With `ssrLink: "server"`, the server build links only the server project, which contains the islands. By default, it links both projects (SSR imports the client link output)
 - `@scala-js/vite-plugin-scalajs` uses `fastLinkJS` only when Vite's `mode` is `development`, and `fullLinkJS` otherwise
 - The output directories (`dist/client`, `dist/server`) are decided by `build.outDir` in `vite.config.ts` and the runtime adapter. hx4s doesn't fix them
+
+## Linking the client into the server
+
+By default the server bundle contains two link outputs, the server's and the client's, each with its own copy of the Scala standard library and scalajs-react.
+Linking the client into the server removes the second copy and one sbt run from the server build. New apps should use it (`examples/minimal` does); the default stays separate so that existing builds keep working.
+
+```scala
+lazy val server = project
+  .enablePlugins(ScalaJSPlugin, Hx4sPlugin)
+  .dependsOn(shared, client % "runtime->compile")
+  .settings(hx4sClientProject := client, hx4sLinkClientInServer := true)
+```
+
+```ts
+hx4s({ mode, sbt: { cwd: import.meta.dirname }, client: { ssrLink: "server" } });
+```
+
+- The dependency must be `runtime->compile`. The client is linked, but server code that refers to it does not compile. `hx4sCheckDependencies` rejects a plain `dependsOn(client)`
+- **The browser bundle is still linked from the client project alone**, and the client must not depend on the server. This is what keeps server code out of the browser
+- Set both options. With only `ssrLink: "server"`, the build fails because the island modules are missing from the server link output. With only `hx4sLinkClientInServer`, the server build links the client a second time for nothing
+- Islands must be a `val`, or a `def` without parameters returning `IslandExport`, in a package or object. Code generation rejects others, such as a render function with a props parameter
+- Scala.js tests of the server need no separately linked client. `HX4S_CLIENT_JS_DIR` is not used
+
+`IslandComponents` then calls the island definitions directly from Scala, instead of importing `scalajs:<module>.js`. It is compiled in a separate sbt configuration, the only place on the server side that sees the client,
+so server code gets the typed methods without the implementation. HonoX's island boundary is unchanged, because `hx4s.react.Island` creates it from the component, the props and the identifier.
+Because the linker sees every dependency, the server output has no import cycles, whatever the application exports ([ADR 0008](hx4s/adr/0008-link-client-in-server.md)).
 
 ## Known limitations
 

@@ -34,6 +34,7 @@ ADRs (one decision per file):
 | [0005](adr/0005-core-independent-of-cloudflare.md) | Core does not depend on Cloudflare-specific APIs |
 | [0006](adr/0006-one-way-dependency-and-local-publish.md) | One-way dependency 3ch → hx4s, and local dependencies right after the split |
 | [0007](adr/0007-props-validation-and-typed-export.md) | Props validation in the JS side of hx4s-core, typed export as `IslandExport[P]` in hx4s-react |
+| [0008](adr/0008-link-client-in-server.md) | Link the client into the server for SSR through a runtime-only dependency |
 
 The underlying approach (no from-scratch reimplementation; improve and verify in 3ch before extracting) is in
 [extraction-plan.md](extraction-plan.md), and the policy of not requiring an Effect System or DI is in section 3.4 of [architecture.md](architecture.md).

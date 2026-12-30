@@ -162,6 +162,7 @@ Codegen reads top-level objects regardless of their names, so passing all of the
 | `hx4sClientProject` | None | The client project with `@islands`. The default source of `hx4sClientSources`. If not set, the setup is treated as client-less (SSR only), and `IslandComponents` is an empty object |
 | `hx4sServerSources` / `hx4sClientSources` | `Compile / unmanagedSources` (`.scala`) of this project / `hx4sClientProject` | Source files whose annotations are read |
 | `hx4sProjectRoot` | `ThisBuild / baseDirectory` | Base of generation (Vite's root). Source paths are passed to codegen relative to it, and error messages show these relative paths |
+| `hx4sLinkClientInServer` | `false` | Links the client into this project's `Compile` output and compiles `IslandComponents`, which then calls the islands directly, in the configuration `hx4s-islands`. Replaces `Compile / fullClasspath`, which sbt-scalajs links, with that of `Runtime` ([ADR 0008](adr/0008-link-client-in-server.md)) |
 | `hx4sRouteDir` / `hx4sIslandDir` | `<root>/app/routes` / `<root>/app/islands` | Output directories |
 | `hx4sIslandIdPrefix`, `hx4sServerModule` / `hx4sClientModule`, `hx4sVirtualModulePrefix` | `/app/islands/`, `server` / `client`, `scalajs:` | The fixed values of 2.0. When changing them, match the hx4s-vite and HonoX sides too (not verified) |
 | `hx4sIslandComponentsPackage` / `hx4sIslandComponentsObject` | `hx4s.generated` / `IslandComponents` | Names of the generated Scala |
@@ -170,13 +171,15 @@ Codegen reads top-level objects regardless of their names, so passing all of the
 | `hx4sCodegenVersion` | Same as the plugin | Version of `hx4s-codegen_3` to resolve |
 | `hx4sCodegenJavaOptions` | Empty | Options for the JVM running codegen |
 | `hx4sVersion` (value) | The plugin's version | Used for the `hx4s-core` / `hx4s-react` dependencies |
-| `hx4sCheckDependencies` | task | Checks that the client (and its transitive `dependsOn`) doesn't depend on a project with `Hx4sPlugin` enabled, and that this project doesn't depend on the client. On violation, prints the path (e.g. `client -> mid -> server`) and fails. Called first by `hx4sGenerate` and `hx4sIslandComponents` |
+| `hx4sCheckDependencies` | task | Checks that the client (and its transitive `dependsOn`) doesn't depend on a project with `Hx4sPlugin` enabled, and that this project doesn't depend on the client (or only at runtime, with `hx4sLinkClientInServer`). On violation, prints the path (e.g. `client -> mid -> server`) and fails. Called first by `hx4sGenerate` and `hx4sIslandComponents` |
 | `hx4sGenerate` | task | Generates route / island TS and returns the files generated this time (or kept because their content was identical). The list is read from codegen's `--output-list`; the plugin doesn't hold the generated marker |
 | `hx4sIslandComponents` | task | Generates `IslandComponents.scala` in `Compile / sourceManaged`. Registered in `Compile / sourceGenerators`. Doesn't start codegen when inputs are unchanged ("Incremental key" below) |
 
 `hx4sCheckDependencies` looks at classpath dependencies in `buildDependencies`, following only those whose configuration on the left side of `dependsOn` is `compile` / `runtime` (including none).
 Test-only dependencies such as `dependsOn(x % "test")` are excluded. The server depending on the client is also rejected because the client implementation must not go directly into the server bundle,
 and only goes through the virtual module `scalajs:client.js` ([module-boundaries.md](module-boundaries.md) chapter 2).
+With `hx4sLinkClientInServer`, the server must depend on the client directly, and a path is rejected if every edge is `compile` or has no configuration.
+The dependency must be direct because `dependsOn(other)` takes only the compile scope of `other`, so runtime-only dependencies aren't transitive.
 
 The incremental key (of `hx4sIslandComponents`) is the content of the client sources, the arguments to codegen, `javaHome`, `hx4sCodegenJavaOptions`, and the order of the codegen classpath plus hashes of each JAR's content (for a directory, the files inside it).
 It regenerates when a SNAPSHOT JAR at the same path is replaced, and when JVM settings change. JVM settings often don't affect the output, but including them in the key costs at most one extra regeneration, so they are included.
@@ -213,7 +216,7 @@ export async function resolve(specifier, context, nextResolve) {
 - Passing two `--import`s (`--import hx4s-vite/node-register --import ./test-stubs/register.mjs`) also works.
 - This setup is checked by `tests/node-loader.test.js`.
 
-In sbt's `Test / jsEnv`, link the client first, pass `HX4S_CLIENT_JS_DIR`, and specify your own register file for `--import`.
+In sbt's `Test / jsEnv` (without `hx4sLinkClientInServer`), link the client first, pass `HX4S_CLIENT_JS_DIR`, and specify your own register file for `--import`.
 
 ```scala
 // build.sbt (the user's server project)

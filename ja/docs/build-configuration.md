@@ -16,6 +16,7 @@ hx4s のビルドは 3 つの部品でできている。
 | --- | --- | --- | --- |
 | `hx4sVersion` | 値（`String`） | プラグインの版 | `hx4s-react` などの依存に使う |
 | `hx4sClientProject` | `ProjectReference` | 未設定 | `@islands` を持つ client プロジェクト。未設定なら client なし（SSR だけ）として扱い、`IslandComponents` は空になる |
+| `hx4sLinkClientInServer` | `Boolean` | `false` | client をこのプロジェクトの `Compile` のリンク成果物に含め、SSR と island で Scala ランタイムを 1 組にする。`dependsOn(client % "runtime->compile")` と、`hx4s()` の `client.ssrLink: "server"` が要る。**推奨**（[下記](#client-を-server-にまとめてリンクする)） |
 | `hx4sServerSources` | `Seq[File]`（タスク） | このプロジェクトの `Compile / unmanagedSources` の `.scala` | `@route` を探すソース |
 | `hx4sClientSources` | `Seq[File]`（タスク） | `hx4sClientProject` の `Compile / unmanagedSources` の `.scala` | `@islands` を探すソース |
 | `hx4sProjectRoot` | `File` | `ThisBuild / baseDirectory` | 生成の基準ディレクトリ（Vite の root）。誤りの表示のパスもここからの相対 |
@@ -61,6 +62,7 @@ const plugins = hx4s({ mode, sbt: { cwd: import.meta.dirname } });
 | `client` | `{}` | client の設定。`false` なら client を持たない構成（API だけ・island の無い SSR）。`hx4sClientProject` を設定しないときに使う |
 | `client.projectID` | `"client"` | `@islands` を持つ sbt プロジェクトの ID |
 | `client.module` | `"client"` | SSR で優先して client 側に解決する moduleID。他の moduleID は server の出力にファイルがなければ client の出力から解決する |
+| `client.ssrLink` | `"client"` | SSR が island を読むリンク成果物。`"server"` は `hx4sLinkClientInServer := true` と組で使い、**推奨**。`"client"` は client を別にリンクする。`mode: "client"` には影響しない |
 | `client.entry` | `"./app/client.ts"` | client ビルドの入口（文字列または配列） |
 | `client.uriPrefix` | `"scalajs-client"` | server ビルドで client のリンク成果物を読む仮想モジュールの接頭辞 |
 | `client.output.entryFileNames` | `"static/client.js"` | client の入口の出力名 |
@@ -74,6 +76,7 @@ const plugins = hx4s({ mode, sbt: { cwd: import.meta.dirname } });
 | --- | --- |
 | `"client"` | client の Scala.js プロジェクト、出力名と `emptyOutDir: false` を設定するプラグイン |
 | それ以外 | `honox()`、server と client の Scala.js プロジェクト、SSR 時の Island モジュール解決 |
+| それ以外（`client.ssrLink: "server"`） | `honox()` と server の Scala.js プロジェクト |
 | それ以外（`client: false`） | `honox()` と server の Scala.js プロジェクトだけ |
 
 `client: false` と `mode: "client"` を組み合わせると、`hx4s()` がエラーを投げる（client ビルドが無いため）。例は `examples/api-only`（[api.md](api.md)）。
@@ -98,9 +101,36 @@ vite build --mode client   # dist/client/static/client.js、dist/client/static/a
 vite build                 # dist/server/index.js（Worker）
 ```
 
-- server のビルドは、server と client の両方の Scala.js プロジェクトをリンクする（SSR が client のリンク成果物を import するため）。client は別に静的配信用のバンドルとして作られる
+- client のビルドは、常に client プロジェクトだけをリンクし、静的配信用のバンドルを作る
+- `ssrLink: "server"` では、server のビルドは island を含む server プロジェクトだけをリンクする。既定では両方をリンクする（SSR が client のリンク成果物を import するため）
 - `@scala-js/vite-plugin-scalajs` は Vite の `mode` が `development` のときだけ `fastLinkJS`、それ以外は `fullLinkJS` を使う
 - 出力先（`dist/client`・`dist/server`）は `vite.config.ts` の `build.outDir` と実行基盤のアダプタが決める。hx4s は固定しない
+
+## client を server にまとめてリンクする
+
+既定では、server のバンドルに server と client の 2 つのリンク成果物が入り、Scala の標準ライブラリと scalajs-react もそれぞれに含まれる。
+client を server にまとめてリンクすると、2 組目が無くなり、server ビルドの sbt の起動も 1 回減る。新しいアプリではこの構成を勧める（`examples/minimal` もこの構成）。既存のビルドを壊さないため、既定は別々のリンクのままにしている。
+
+```scala
+lazy val server = project
+  .enablePlugins(ScalaJSPlugin, Hx4sPlugin)
+  .dependsOn(shared, client % "runtime->compile")
+  .settings(hx4sClientProject := client, hx4sLinkClientInServer := true)
+```
+
+```ts
+hx4s({ mode, sbt: { cwd: import.meta.dirname }, client: { ssrLink: "server" } });
+```
+
+- 依存は `runtime->compile` にする。client はリンクされるが、server のコードから参照するとコンパイルエラーになる。`hx4sCheckDependencies` は、ただの `dependsOn(client)` を拒否する
+- **ブラウザ用のバンドルは、これまでどおり client プロジェクトだけをリンクして作る。** client は server に依存してはならない。server のコードがブラウザに入らないことは、これで守る
+- 2 つの設定は両方とも入れる。`ssrLink: "server"` だけだと、server のリンク成果物に island のモジュールが無いのでビルドが失敗する。`hx4sLinkClientInServer` だけだと、server ビルドが client を無駄にもう一度リンクする
+- island は、パッケージか object の中の `val`、または `IslandExport` を返す引数なしの `def` にする。props を引数に取る描画関数などは、コード生成が拒否する
+- server の Scala.js のテストに、別にリンクした client は要らない。`HX4S_CLIENT_JS_DIR` は使わない
+
+このとき `IslandComponents` は、`scalajs:<module>.js` を import せず、island の定義を Scala から直接呼ぶ。`IslandComponents` は専用の sbt configuration でコンパイルする。server 側で client が見えるのはここだけなので、
+server のコードから使えるのは型付きのメソッドだけで、実装は見えない。HonoX の island 境界は、`hx4s.react.Island` がコンポーネント・props・識別子から作るので変わらない。
+リンカーがすべての依存を把握するので、アプリケーションが何を export しても、server の成果物に import の循環はできない（[ADR 0008](hx4s/adr/0008-link-client-in-server.md)）。
 
 ## 既知の制約
 
